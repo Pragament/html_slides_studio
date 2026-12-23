@@ -14,7 +14,8 @@ export function createStudentCloud({baseUrl=SSO_URL,fetcher=fetch}={}){
   let server,sso;
   try{server=new URL(baseUrl).origin;sso=createStudentSso({baseUrl,appId:'slidestudio',fetcher});}
   catch{const unavailable=async()=>{throw new Error('Your school sign-in service needs setup. Ask your teacher for help; you can keep creating here.');};return Object.fromEntries(['restore','signIn','signInWithPassword','setPassword','signOut','list','load','save','share','unshare','readShared'].map(name=>[name,unavailable]));}
-  const decorate=session=>({...session,server});
+  // direct: the school turned the shared sign-in off, so this session is for this app and this tab only.
+  const decorate=session=>({...session,server,direct:String(session.accountKey).startsWith('direct-')});
   return {
     restore:async()=>decorate(await sso.restore()),
     signIn:async(admission,phone,pin,classPin)=>decorate(await sso.loginWithClassPin({admission,phone,classPin,pin})),

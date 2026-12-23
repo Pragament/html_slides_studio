@@ -3,8 +3,35 @@
 export const MOCK_PIN='5050',OTHER_SCHOOL_PIN='6060';
 const pinError=pin=>!pin?[400,'PIN_REQUIRED','Enter your school PIN.']:pin===MOCK_PIN?null:pin===OTHER_SCHOOL_PIN?null:[400,'SCHOOL_PIN_REJECTED','That school PIN did not work. Check it with your teacher.'];
 export function mockSchool(){
-  const documents=new Map(),sessions=new Map(),passwords=new Map();const flags={offline:false,missing:false,sharedResponseGate:null};let requests=0;
+  const documents=new Map(),sessions=new Map(),passwords=new Map();const flags={sso:undefined,offline:false,missing:false,sharedResponseGate:null};let requests=0;const direct=[];let pinRequests=0;
   const install=async page=>{
+    // The PIN service. flags.sso is the setting in the PIN record; without it the shared sign-in is on.
+    await page.route('**/api/config/get',route=>{
+      if(flags.offline)return route.abort('failed');
+      pinRequests++;const {pin}=route.request().postDataJSON();
+      return route.fulfill({json:[MOCK_PIN,OTHER_SCHOOL_PIN].includes(pin)?{success:true,name:'Mock School',config:{url:pin===MOCK_PIN?'https://mockschool.supabase.co':'https://otherschool.supabase.co',anonKey:'sb_publishable_mock',...(flags.sso===undefined?{}:{sso:flags.sso})}}:{success:false}});
+    });
+    // The school's own database functions, used only when the shared sign-in is off.
+    await page.route('https://mockschool.supabase.co/rest/v1/rpc/**',route=>{
+      const name=new URL(route.request().url()).pathname.split('/').pop(),body=route.request().postDataJSON();direct.push({name,body});
+      const send=json=>route.fulfill({json}),refuse=(code,message)=>route.fulfill({status:400,json:{code,message}});
+      if(name==='verify_student_class_pin'){
+        if(body.class_pin!==flags.classPin||body.admission_no!=='STUDENT-A'||body.phone!=='+919990000001')return send({success:false});
+        const id=crypto.randomUUID();sessions.set(id,{accountKey:'student-a'});return send({success:true,token:id});
+      }
+      const owner=sessions.get(body.session_token)?.accountKey;
+      if(name==='student_shared_presentation'){const saved=[...documents.values()].find(d=>d.id===body.presentation_id&&d.share_token&&d.share_token===body.share_token);return saved?send(saved):refuse('P0002','Presentation unavailable.');}
+      if(name==='student_session')return send(owner?{name:'Test A',student_id:'a',school_id:'c',expires_at:new Date(Date.now()+3600000).toISOString(),must_set_password:false}:null);
+      if(!owner)return refuse('42501','Student session is unavailable.');
+      if(name==='student_sign_out'){sessions.delete(body.session_token);return route.fulfill({status:204});}
+      const id=body.presentation_id||body.payload?.id,key=`${owner}:${id}`,saved=documents.get(key);
+      if(name==='student_share_action'){if(!saved)return refuse('P0002','Presentation unavailable.');saved.share_token=body.action==='share'?(saved.share_token||crypto.randomUUID()):null;return send({id,share_token:saved.share_token,version:saved.version});}
+      if(body.app!=='slidestudio')return send([]);
+      if(body.action==='list')return send([...documents.values()].map(d=>({id:d.id,title:d.document.presentation.title,slide_count:d.document.presentation.slides.length,version:d.version,updated_at:d.updated_at})));
+      if(body.action==='load')return saved?send(saved):refuse('P0002','Presentation unavailable.');
+      if((saved?.version??null)!==(body.payload.expected_version??null))return refuse('PT409','Newer copy.');
+      const next={id,owner,document:body.payload.document,version:(saved?.version||0)+1,updated_at:new Date().toISOString(),share_token:saved?.share_token||null};documents.set(key,next);return send(next);
+    });
     await page.route('https://sso.technikh.com/api/**',async route=>{
       requests++;if(flags.offline)return route.abort('failed');
       const req=route.request(),path=new URL(req.url()).pathname,body=req.postData()?req.postDataJSON():{};
@@ -57,5 +84,5 @@ export function mockSchool(){
       return failure(400,'INVALID_ACTION','Invalid action.');
     });
   };
-  return {documents,flags,install,get requestCount(){return requests;}};
+  return {documents,flags,install,direct,get requestCount(){return requests;},get pinRequestCount(){return pinRequests;}};
 }
