@@ -3,9 +3,9 @@
 export const MOCK_PIN='5050',OTHER_SCHOOL_PIN='6060';
 const pinError=pin=>!pin?[400,'PIN_REQUIRED','Enter your school PIN.']:pin===MOCK_PIN?null:pin===OTHER_SCHOOL_PIN?null:[400,'SCHOOL_PIN_REJECTED','That school PIN did not work. Check it with your teacher.'];
 export function mockSchool(){
-  const documents=new Map(),sessions=new Map(),passwords=new Map();const flags={sso:undefined,offline:false,missing:false,sharedResponseGate:null};let requests=0;const direct=[];let pinRequests=0;
+  const documents=new Map(),sessions=new Map(),passwords=new Map();const flags={sso:true,offline:false,missing:false,sharedResponseGate:null};let requests=0;const direct=[];let pinRequests=0;
   const install=async page=>{
-    // The PIN service. flags.sso is the setting in the PIN record; without it the shared sign-in is on.
+    // The PIN service. flags.sso is the setting in the PIN record; without it the shared sign-in is off.
     await page.route('**/api/config/get',route=>{
       if(flags.offline)return route.abort('failed');
       pinRequests++;const {pin}=route.request().postDataJSON();

@@ -1,7 +1,7 @@
 // The "sso" setting in the school's PIN record, on the real pages. The PIN service, SSO and school are mocked.
 import {expect,test} from '@playwright/test';
 import {mockSchool,MOCK_PIN} from './helpers/mockSchool.js';
-const cases=[['no setting',undefined,false],['another app off',{htmlstudio:false},false],['off for every app',false,true],['off for Slide Studio',{slidestudio:false},true]];
+const cases=[['on for every app',true,false],['on for Slide Studio',{slidestudio:true},false],['no setting',undefined,true],['off for every app',false,true],['on for another app',{htmlstudio:true},true]];
 for(const [label,sso,off] of cases)test(`SSO setting: ${label}`,async({page,browser,context})=>{
   const school=mockSchool();school.flags.sso=sso;school.flags.classPin='123456';await school.install(page);
   const cloud=page.locator('.student-cloud-dialog'),field=name=>cloud.getByLabel(name,{exact:true}),openCloud=()=>page.locator('.cloud-entry').first().click();

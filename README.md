@@ -254,7 +254,7 @@ Deploy the [Express SSO backend](student-sso-backend/README.md) against the Ledg
 
 #### When a school turns the shared sign-in off
 
-The app looks up the school PIN in the PIN service once per device and keeps the answer. The PIN record's config JSON can hold `"sso": false` (off for every app) or `"sso": {"slidestudio": false}` (off for Slide Studio). Missing means on.
+The app looks up the school PIN in the PIN service once per device and keeps the answer. The shared sign-in is on only if the PIN record's config JSON holds `"sso": true` (every app) or `"sso": {"slidestudio": true}` (Slide Studio). Missing means off.
 
 When it is off, the same form signs the student in directly to the school's own Supabase with its public key. The database still checks the details, limits wrong tries and ends sessions. That sign-in is kept in `sessionStorage`, for this app and this tab only. Cloud saves, share links and assigned activities work the same way.
 

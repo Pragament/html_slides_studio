@@ -57,7 +57,7 @@ test('copy share URL opens anonymously on another device, shows loading, and can
 test('invalid links fail before network access and network errors offer retry',async({page})=>{
   let requests=0;
   await page.route('https://sso.technikh.com/api/shared/slidestudio/read',route=>{requests++;return route.abort('failed');});
-  await page.route('**/api/config/get',route=>route.fulfill({json:{success:true,name:'Synthetic School',config:{url:'https://school-a.supabase.co',anonKey:'sb_publishable_test'}}}));
+  await page.route('**/api/config/get',route=>route.fulfill({json:{success:true,name:'Synthetic School',config:{url:'https://school-a.supabase.co',anonKey:'sb_publishable_test',sso:true}}}));
   await page.goto('/present.html?pin=synthetic-pin&id=not-a-uuid');
   await expect(page.getByRole('alert')).toContainText('incomplete');expect(requests).toBe(0);
   await page.goto('/present.html?pin=synthetic-pin&id=11111111-1111-4111-8111-111111111111#share=22222222-2222-4222-8222-222222222222');
