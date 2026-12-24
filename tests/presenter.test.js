@@ -26,10 +26,11 @@ test('without a PIN, share URLs and shared reads send only ID/token to SSO (sing
  await service.readShared(id,token);assert.ok(request.url.endsWith('/api/shared/slidestudio/read'));assert.deepEqual(JSON.parse(request.options.body),{id,token});assert.equal(request.options.headers.apikey,undefined);
 });
 
+const pinRecord={success:true,name:'Synthetic School',config:{url:'https://school-a.supabase.co',anonKey:'sb_publishable_test',sso:true}};
 test('multi-school share URLs carry the school PIN in the query, and shared reads send it to SSO',async()=>{
  const href=buildShareUrl({pin:' 5050 ',id,token,start:1},'https://example.test/index.html');const url=new URL(href);
  assert.equal(url.searchParams.get('pin'),'5050');assert.equal(new URLSearchParams(url.hash.slice(1)).get('share'),token);assert.equal(url.hash.includes('5050'),false);
  assert.deepEqual(parsePresenterLink(href),{pin:'5050',id,token,start:1});
- let request;const service=createStudentCloud({fetcher:async(u,options)=>{request={url:String(u),options};return Response.json({data:{document:{schemaVersion:1}}});}});
- await service.readShared(id,token,'5050');assert.deepEqual(JSON.parse(request.options.body),{id,token,pin:'5050'});
+ let request;const service=createStudentCloud({fetcher:async(u,options)=>{if(String(u).endsWith('/api/config/get'))return Response.json(pinRecord);request={url:String(u),options};return Response.json({data:{document:{schemaVersion:1}}});}});
+ await service.readShared(id,token,'5050');assert.ok(request.url.startsWith('https://sso.technikh.com/'));assert.deepEqual(JSON.parse(request.options.body),{id,token,pin:'5050'});
 });

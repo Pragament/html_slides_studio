@@ -252,6 +252,14 @@ Browser tests start Vite automatically, or reuse a running server at `http://127
 
 Deploy the [Express SSO backend](student-sso-backend/README.md) against the Ledger's existing Supabase `public.students` directory. Its instructions cover the required private SQL migrations, canonical phone preparation, restricted PostgreSQL role, environment settings, custom domain and tests. No migration or deployment is performed automatically by the frontend build.
 
+#### When a school turns the shared sign-in off
+
+The app looks up the school PIN in the PIN service once per device and keeps the answer. The shared sign-in is on only if the PIN record's config JSON holds `"sso": true` (every app) or `"sso": {"slidestudio": true}` (Slide Studio). Missing means off.
+
+When it is off, the same form signs the student in directly to the school's own Supabase with its public key. The database still checks the details, limits wrong tries and ends sessions. That sign-in is kept in `sessionStorage`, for this app and this tab only. Cloud saves, share links and assigned activities work the same way.
+
+A changed setting reaches a device that already saved the PIN only when the school gives out a new PIN. After a change, the first save of a presentation that is already in the cloud makes a new cloud copy, because the two ways of signing in name the account differently. `src/lib/studentSso.js` is a copy of the SSO backend's `client/student-sso.js`; do not edit it here.
+
 Set `VITE_STUDENT_SSO_URL` in `.env.local` for local development, or at build time for another API origin; the default is `https://sso.technikh.com`. This is a public URL. Database credentials and encryption secrets belong only on the server. Guest editing stays available without a running backend.
 
 The backend verifies exact admission and full canonical registered phone within a trusted school, then issues a secure HttpOnly session. Every cloud call is authorized by server-derived school/student UUIDs. Browser storage contains no phone credentials. Loaded document text is sanitized and writes retain optimistic version checks.
